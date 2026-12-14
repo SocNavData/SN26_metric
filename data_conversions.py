@@ -22,7 +22,13 @@ def sequence_to_tensor(data, frame_threshold, context):
 
     for i, frame in enumerate(sequence):
         current_timestamp = frame['timestamp']
-        if current_timestamp-last_timestamp >= frame_threshold or i==last_i:
+        diff_current = current_timestamp-last_timestamp
+        if i==last_i:
+            diff_next = float('inf')
+        else:
+            diff_next = sequence[i+1]['timestamp']-last_timestamp
+        if diff_current >= frame_threshold or (diff_next>=frame_threshold and abs(diff_current-frame_threshold)<abs(diff_next-frame_threshold)):
+        # if current_timestamp-last_timestamp >= frame_threshold or i==last_i:
             if i==0:
                 inm_prev_frame = frame
                 inm_prev_timestamp = -float('inf')

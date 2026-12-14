@@ -70,7 +70,8 @@ class Reward(object):
             gnn_concat=gnn_data['concat'], linear_layers=linear_layers, rnn_activation=activation, context_vars=checkpoint["context_features"],
             metrics_vars=checkpoint["metric_features"], only_gnn=False, only_metrics=False)
         self.model = self.model.to(self.device)
-        self.model.load_state_dict(checkpoint["model_state_dict"])
+        sd = {("seq_block.rnn_block." + k[len("rnn_layer."):] if k.startswith("rnn_layer.") else k): v for k, v in checkpoint["model_state_dict"].items()}
+        self.model.load_state_dict(sd)
 
 
         self.model.eval()

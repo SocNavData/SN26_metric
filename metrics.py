@@ -246,6 +246,7 @@ def compute_metrics(tDict_sequence):
     tDict_sequence['robot']['acc_y'] = acceleration_y
 
     metrics_dict = {
+        'time_step': torch.zeros_like(cur_time),
         'dist_to_goal_pos': dist_to_goal_pos,
         'dist_to_goal_angle': dist_to_goal_angle,
         'success': success,

@@ -127,7 +127,7 @@ def train_model(rnn_data, gnn_data, num_layers,
         label_weights = torch.ones(N_WEIGHT_GROUPS, dtype=torch.float32)
 
     train_dataset = SocNavHomoDataset(data_input = TRAIN_FILE, data_path = DATA_PATH, context_path = CONTEXT_FILE, timestamp_threshold = TIMESTAMP_THRESHOLD, 
-                                      reload = RELOAD, data_augmentation=DATA_AUGMENTATION, label_weights=label_weights, W_GROUPS=N_WEIGHT_GROUPS)
+                                      reload = RELOAD, data_augmentation=DATA_AUGMENTATION, label_weights=label_weights, W_GROUPS=N_WEIGHT_GROUPS, timestep_augmentation=0.5)
     train_dataloader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, collate_fn=collate, drop_last=False)
 
     gnn_input = len(train_dataset.all_features)

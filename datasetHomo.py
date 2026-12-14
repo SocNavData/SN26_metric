@@ -9,6 +9,8 @@ from pathlib import Path
 from torch_geometric.data import Dataset, Data, Batch
 from typing import List
 from tqdm import tqdm
+from operator import itemgetter
+import random
 
 from data_conversions import clone_sequence, sequence_to_tensor
 from data_normalization import tensor_transform_to_goal_fr
@@ -18,7 +20,7 @@ import metrics
 
 class SocNavHomoDataset(Dataset):
     def __init__(self, data_input, data_path=None, context_path=None, overwrite_contexts=None, transform=None, pre_transform=None, pre_filter=None, 
-                 timestamp_threshold=0.1, reload=False, data_augmentation=False, label_weights = None, W_GROUPS = 20):
+                 timestamp_threshold=0.1, reload=False, data_augmentation=False, timestep_augmentation = None, label_weights = None, W_GROUPS = 20):
         self.data_input = data_input
         self.data_path = data_path
         self.MAX_TTC = 10
@@ -27,20 +29,21 @@ class SocNavHomoDataset(Dataset):
                                  'social_space_intrusionA', 'num_near_humansA', 'num_near_humansA2', 'social_space_intrusionB',
                                  'num_near_humansB', 'num_near_humansB2', 'social_space_instrusionC', 'num_near_humansC',
                                  'num_near_humansC2', 'min_ttc', 'min_ttc2', 'max_fear', 'max_panic', 'global_dist_nearest_hum',
-                                 'path_efficiency_ratio', 'step_ratio', 'episode_end']    
+                                 'path_efficiency_ratio', 'step_ratio', 'episode_end', 'time_step']    
         self.max_values = {'scale': 10.0, 'max_v': 10.0, 'max_va': 2*np.pi, 'max_acc' : 3.0, 'max_c': 100.0, 'dist_to_goal_pos': 10, 
                            'dist_to_goal_angle': np.pi, 'success': 1, 'hum_exists': 1, 'wall_exist': 1, 'dist_nearest_hum': 10, 'dist_nearest_object': 10, 
                                  'dist_wall': 10, 'human_collision_flag': 1, 'object_collision_flag': 1, 'wall_collision_flag': 1,
                                  'social_space_intrusionA': 1, 'num_near_humansA': 10, 'num_near_humansA2': 10, 'social_space_intrusionB': 1,
                                  'num_near_humansB': 10, 'num_near_humansB2': 10, 'social_space_intrusionC': 1, 'num_near_humansC': 10,
                                  'num_near_humansC2': 10, 'min_ttc': self.MAX_TTC, 'min_ttc2': self.MAX_TTC**2, 'max_fear': 10, 'max_panic': 10, 'global_dist_nearest_hum': 10,
-                                 'path_efficiency_ratio': 1, 'step_ratio': 1, 'episode_end': 1}
+                                 'path_efficiency_ratio': 1, 'step_ratio': 1, 'episode_end': 1, 'time_step': 1}
 
         self.graphs = []
         self.metrics = []        
         self.labels = []
         self.label_range = []
         self.slengths = []
+        self.traj_timestamps = []
 
         self.W_GROUPS = W_GROUPS
         self.set_label_weights = label_weights
@@ -54,6 +57,10 @@ class SocNavHomoDataset(Dataset):
         self.data_augmentation = data_augmentation
         self.all_features = self.set_all_features()
         self.timestamp_threshold = timestamp_threshold
+        if timestep_augmentation is not None:
+            self.timestep_augmentation = timestep_augmentation
+        else:
+            self.timestep_augmentation = self.timestamp_threshold
 
 
         self.init_data(data_input, data_path, context_path, overwrite_contexts, transform, pre_transform, pre_filter, timestamp_threshold, reload, data_augmentation)
@@ -160,6 +167,7 @@ class SocNavHomoDataset(Dataset):
         self.metrics.append(traj_metrics)
         self.labels.append(torch.tensor([rating], dtype=torch.float32))
         self.slengths.append(torch.tensor(lenght, dtype=torch.long))
+        self.traj_timestamps.append(tensor_dict['timestamp'])        
 
         l_range = min(int(rating*100)//self.W_GROUPS, self.W_GROUPS-1)
         self.label_range.append(l_range)
@@ -173,6 +181,7 @@ class SocNavHomoDataset(Dataset):
             self.labels.append(torch.tensor([rating], dtype=torch.float32))
             self.slengths.append(torch.tensor(lenght, dtype=torch.long))
             self.label_range.append(l_range)
+            self.traj_timestamps.append(tensor_dict['timestamp'])
 
 
     def get_all_features(self):
@@ -193,6 +202,18 @@ class SocNavHomoDataset(Dataset):
         label = self.labels[idx] 
         slength = self.slengths[idx] 
         weight = self.label_weights[self.label_range[idx]]
+
+        inc_seq_idx = round(self.timestep_augmentation/self.timestamp_threshold)
+        inc_seq_idx = random.randint(1,inc_seq_idx)
+        seq_idx = list(range(0, slength, inc_seq_idx))
+        data = list(itemgetter(*seq_idx)(self.graphs[idx]))
+        metrics = self.metrics[idx][seq_idx]
+        slength = torch.tensor(len(data), dtype=torch.long)
+        cur_time = self.traj_timestamps[idx][seq_idx]
+        prev_time = torch.zeros(cur_time.shape, dtype = torch.float64)
+        prev_time[1:] = cur_time[:-1]
+        prev_time[0] = prev_time[1]
+        metrics[:, 0] = cur_time - prev_time
 
         return data, metrics, label, slength, weight
 
