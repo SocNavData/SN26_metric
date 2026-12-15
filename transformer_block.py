@@ -49,9 +49,9 @@ class TransformerBlock(nn.Module):
         d_model=128,
         nhead=4,
         num_layers=2,
-        dim_feedforward=256,
-        dropout=0.1,
-        use_cls=True
+        dim_feedforward=128,
+        dropout=0.2,
+        use_cls=False
     ):
         super().__init__()
 

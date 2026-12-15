@@ -206,13 +206,16 @@ class SocNavHomoDataset(Dataset):
         inc_seq_idx = round(self.timestep_augmentation/self.timestamp_threshold)
         inc_seq_idx = random.randint(1,inc_seq_idx)
         seq_idx = list(range(0, slength, inc_seq_idx))
-        data = list(itemgetter(*seq_idx)(self.graphs[idx]))
-        metrics = self.metrics[idx][seq_idx]
-        slength = torch.tensor(len(data), dtype=torch.long)
-        cur_time = self.traj_timestamps[idx][seq_idx]
+        if len(seq_idx)>1:
+            data = list(itemgetter(*seq_idx)(self.graphs[idx]))
+            metrics = self.metrics[idx][seq_idx]
+            slength = torch.tensor(len(data), dtype=torch.long)
+            cur_time = self.traj_timestamps[idx][seq_idx]
+        else:
+            cur_time = self.traj_timestamps[idx]
         prev_time = torch.zeros(cur_time.shape, dtype = torch.float64)
+        prev_time[0] = cur_time[0]
         prev_time[1:] = cur_time[:-1]
-        prev_time[0] = prev_time[1]
         metrics[:, 0] = cur_time - prev_time
 
         return data, metrics, label, slength, weight
