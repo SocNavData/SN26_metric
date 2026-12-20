@@ -275,6 +275,9 @@ def compute_metrics(tDict_sequence):
         'path_efficiency_ratio': path_efficiency_ratio, 
         'step_ratio': step_ratio, 
         'episode_end': episode_end, 
+        'robot_vx': robot['vx'],
+        'robot_vy': robot['vy'],
+        'robot_va': robot['va']
         # 'acceleration_x': acceleration_x, 
         # 'acceleration_y': acceleration_y
     }

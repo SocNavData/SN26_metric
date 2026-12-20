@@ -24,14 +24,14 @@ class SocNavHomoDataset(Dataset):
         self.data_input = data_input
         self.data_path = data_path
         self.MAX_TTC = 10
-        self.metrics_features = ['dist_to_goal_pos', 'dist_to_goal_angle', 'success', 'hum_exists', 'wall_exist', 'dist_nearest_hum', 'dist_nearest_object', 
+        self.metrics_features = ['robot_vx', 'robot_vy', 'robot_va','dist_to_goal_pos', 'dist_to_goal_angle', 'success', 'hum_exists', 'wall_exist', 'dist_nearest_hum', 'dist_nearest_object', 
                                  'dist_wall', 'human_collision_flag', 'object_collision_flag', 'wall_collision_flag',
                                  'social_space_intrusionA', 'num_near_humansA', 'num_near_humansA2', 'social_space_intrusionB',
                                  'num_near_humansB', 'num_near_humansB2', 'social_space_instrusionC', 'num_near_humansC',
                                  'num_near_humansC2', 'min_ttc', 'min_ttc2', 'max_fear', 'max_panic', 'global_dist_nearest_hum',
                                  'path_efficiency_ratio', 'step_ratio', 'episode_end', 'time_step']    
-        self.max_values = {'scale': 10.0, 'max_v': 10.0, 'max_va': 2*np.pi, 'max_acc' : 3.0, 'max_c': 100.0, 'dist_to_goal_pos': 10, 
-                           'dist_to_goal_angle': np.pi, 'success': 1, 'hum_exists': 1, 'wall_exist': 1, 'dist_nearest_hum': 10, 'dist_nearest_object': 10, 
+        self.max_values = {'scale': 10.0, 'max_v': 10.0, 'max_va': 2*np.pi, 'max_acc' : 3.0, 'max_c': 100.0, 'robot_vx': 2, 'robot_vy': 2, 'robot_va': 2*np.pi,
+                           'dist_to_goal_pos': 10, 'dist_to_goal_angle': np.pi, 'success': 1, 'hum_exists': 1, 'wall_exist': 1, 'dist_nearest_hum': 10, 'dist_nearest_object': 10, 
                                  'dist_wall': 10, 'human_collision_flag': 1, 'object_collision_flag': 1, 'wall_collision_flag': 1,
                                  'social_space_intrusionA': 1, 'num_near_humansA': 10, 'num_near_humansA2': 10, 'social_space_intrusionB': 1,
                                  'num_near_humansB': 10, 'num_near_humansB2': 10, 'social_space_intrusionC': 1, 'num_near_humansC': 10,
@@ -175,9 +175,10 @@ class SocNavHomoDataset(Dataset):
 
         if self.data_augmentation:
             cloned_trajectory = clone_sequence(trayectoria)
-            t_data_mirrored = self.mirror_sequence(cloned_trajectory)
+            cloned_metrics = torch.clone(traj_metrics)
+            t_data_mirrored, traj_metrics_mirrored = self.mirror_sequence(cloned_trajectory, cloned_metrics, normalized_dict['computed_metrics'].keys())
             self.graphs.append(t_data_mirrored)
-            self.metrics.append(traj_metrics)
+            self.metrics.append(traj_metrics_mirrored)
             self.labels.append(torch.tensor([rating], dtype=torch.float32))
             self.slengths.append(torch.tensor(lenght, dtype=torch.long))
             self.label_range.append(l_range)
@@ -483,8 +484,8 @@ class SocNavHomoDataset(Dataset):
         
         return points_tensor, id_walls, angle_walls
     
-    def mirror_sequence(self, sequence):
-        new_sequence = sequence
+    def mirror_sequence(self, graph_sequence, metrics, metrics_keys):
+        new_sequence = graph_sequence
 
         for frame in new_sequence:
             frame.x[:,self.all_features.index('r_y')] = -frame.x[:,self.all_features.index('r_y')]
@@ -505,7 +506,12 @@ class SocNavHomoDataset(Dataset):
             frame.x[:,self.all_features.index('w_y')] = -frame.x[:,self.all_features.index('w_y')]
             frame.x[:,self.all_features.index('w_sin_a')] = -frame.x[:,self.all_features.index('w_sin_a')]
 
-        return new_sequence
+        idx_vy = list(metrics_keys).index('robot_vy')
+        metrics[:, idx_vy] = -metrics[:, idx_vy]
+        idx_va = list(metrics_keys).index('robot_va')
+        metrics[:, idx_va] = -metrics[:, idx_va]
+
+        return new_sequence, metrics
 
 
 
